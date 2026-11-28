@@ -12,6 +12,17 @@ import { materialCategories, placeholderImage } from './material-categories';
 @Component({ selector: 'app-home', imports: [CurrencyPipe, IconDirective, RouterLink, HeroCarousel], templateUrl: './home.html' })
 class HomePage {
 	readonly site = inject(SiteState);
+	readonly logosPaused = signal(false);
+	readonly clientLogos = [
+		{ name: 'Lulu', file: 'client-lulu.png' },
+		{ name: 'Samsonite', file: 'client-samsonite.svg' },
+		{ name: 'Baby Memorial Hospital', file: 'client-baby-memorial.svg' },
+		{ name: 'Pushpagiri Hospital', file: 'client-pushpagiri.svg' },
+		{ name: 'Sunrise Hospital', file: 'client-sunrise.svg' },
+		{ name: 'Lourdes Hospital', file: 'client-lourdes.svg' },
+		{ name: 'KMRL', file: 'client-kmrl.svg' },
+		{ name: 'Siemens', file: 'client-siemens.svg' }
+	];
 	constructor() { inject(Title).setTitle('Humpton Decor | Spaces With Character'); }
 }
 

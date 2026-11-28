@@ -1,22 +1,16 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Location } from '@angular/common';
+import { Router } from '@angular/router';
 import { CatalogueService, Product } from './catalogue.service';
 import { materialCategories, materialGroups, placeholderImage } from './material-categories';
-
-const pageFiles = [
-	'catalogue-page-01-bamboo-charcoal.png', 'catalogue-page-02.png', 'catalogue-page-03.png',
-	'catalogue-page-04.png', 'catalogue-page-05.png', 'catalogue-page-06.png', 'catalogue-page-07.png',
-	'catalogue-page-08.png', 'catalogue-page-09.png', 'catalogue-page-10.png', 'catalogue-page-11-19.png',
-	'catalogue-page-12.png', 'catalogue-page-13.png', 'catalogue-page-14.png', 'catalogue-page-15.png',
-	'catalogue-page-16.png', 'catalogue-page-17.png', 'catalogue-page-18.png', 'catalogue-page-20.png',
-	'catalogue-page-21.png', 'catalogue-page-22.png', 'catalogue-page-23.png', 'catalogue-page-24.png',
-	'catalogue-page-25.png', 'catalogue-page-26.png', 'catalogue-page-27.png'
-];
 
 interface CartEntry { id: string; quantity: number; }
 
 @Injectable({ providedIn: 'root' })
 export class SiteState {
 	readonly catalogue = inject(CatalogueService);
+	private readonly router = inject(Router);
+	private readonly location = inject(Location);
 	readonly category = signal('All materials');
 	readonly activeMaterial = signal('');
 	readonly materialCategories = materialCategories;
@@ -24,8 +18,7 @@ export class SiteState {
 	readonly search = signal('');
 	readonly menuOpen = signal(false);
 	readonly dark = signal(false);
-	readonly catalogueView = signal<'materials' | 'lookbook'>('materials');
-	readonly modal = signal<'login' | 'editor' | 'delete' | 'product' | 'reader' | 'cart' | null>(null);
+	readonly modal = signal<'login' | 'editor' | 'delete' | 'product' | 'cart' | null>(null);
 	readonly cart = signal<CartEntry[]>([]);
 	readonly cartItems = computed(() => {
 		const products = new Map(this.catalogue.products().map(product => [product.id, product]));
@@ -38,10 +31,6 @@ export class SiteState {
 	readonly busy = signal(false);
 	readonly error = signal('');
 	readonly message = signal('');
-	readonly readerIndex = signal(0);
-	readonly readerZoom = signal(false);
-	readonly lookbook = pageFiles.map((file, index) => ({ image: `assets/images/${file}`, title: `Material study ${String(index + 1).padStart(2, '0')}` }));
-	readonly readerPage = computed(() => this.lookbook[this.readerIndex()]);
 	readonly categories = computed(() => ['All materials', ...materialGroups]);
 	readonly filtered = computed(() => this.catalogue.overviewProducts().filter(product =>
 		(this.category() === 'All materials' || product.category === this.category()) &&
@@ -83,12 +72,11 @@ export class SiteState {
 
 	private applyTheme() { document.documentElement.dataset['theme'] = this.dark() ? 'dark' : 'light'; }
 	focusContent() { document.getElementById('main')?.focus(); }
-	catalogueTabKey(event: KeyboardEvent) {
-		if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-		event.preventDefault();
-		const view = event.key === 'Home' ? 'materials' : event.key === 'End' ? 'lookbook' : this.catalogueView() === 'materials' ? 'lookbook' : 'materials';
-		this.catalogueView.set(view);
-		document.getElementById(`${view}-tab`)?.focus();
+	goBack() {
+		this.menuOpen.set(false);
+		if (this.modal()) { this.closeModal(); return; }
+		if (history.state?.navigationId > 1) this.location.back();
+		else void this.router.navigateByUrl(this.router.url.startsWith('/catalogue/') ? '/catalogue' : '/');
 	}
 	private emptyProduct(material?: string): Product {
 		const category = materialCategories.find(item => item.slug === material);
@@ -103,7 +91,7 @@ export class SiteState {
 	materialFor(product: Product) { return materialCategories.find(category => category.coverId === product.id); }
 	materialCount(slug: string) { return this.catalogue.products().filter(product => product.material === slug).length; }
 
-	openModal(kind: 'login' | 'editor' | 'delete' | 'product' | 'reader' | 'cart') {
+	openModal(kind: 'login' | 'editor' | 'delete' | 'product' | 'cart') {
 		if (!this.modal()) this.returnFocus = document.activeElement as HTMLElement;
 		this.error.set('');
 		this.menuOpen.set(false);
@@ -123,10 +111,6 @@ export class SiteState {
 
 	dialogKey(event: KeyboardEvent) {
 		if (event.key === 'Escape') this.closeModal();
-		if (this.modal() === 'reader' && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLSelectElement)) {
-			if (event.key === 'ArrowRight') { event.preventDefault(); this.nextPage(1); }
-			if (event.key === 'ArrowLeft') { event.preventDefault(); this.nextPage(-1); }
-		}
 		if (event.key !== 'Tab') return;
 		const controls = Array.from(document.querySelectorAll<HTMLElement>('.dialog button:not(:disabled), .dialog input:not(:disabled), .dialog select:not(:disabled), .dialog a[href]'));
 		const first = controls[0], last = controls[controls.length - 1];
@@ -157,12 +141,6 @@ export class SiteState {
 		const defaults = this.emptyProduct(slug);
 		this.draft = { ...this.draft, material: defaults.material, category: defaults.category,
 			code: defaults.code, imageId: defaults.imageId, image: this.draft.image || defaults.image };
-	}
-
-	readLookbook(index: number) { this.readerIndex.set(index); this.readerZoom.set(false); this.openModal('reader'); }
-	nextPage(direction: number) {
-		this.readerIndex.update(index => Math.max(0, Math.min(this.lookbook.length - 1, index + direction)));
-		this.readerZoom.set(false);
 	}
 
 	async pickImage(event: Event) {
@@ -240,17 +218,17 @@ export class SiteState {
 		const lines = this.cartItems().map(({ product, quantity }, index) => {
 			const category = materialCategories.find(item => item.slug === product.material)?.title || product.category;
 			const rate = product.price === null ? 'Price on request' : `INR ${product.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })} / ${product.unit}`;
-			return `${index + 1}. ${product.title.replace(/\s+/g, ' ')}\nProduct ID: ${product.code || product.id}\nCategory: ${category}\n${product.imageId ? `Image ID: ${product.imageId}\n` : ''}Quantity: ${quantity} ${product.unit}\nRate: ${rate}`;
+			return `${index + 1}. ${product.title.replace(/\s+/g, ' ')}\nCategory: ${category}\nDimensions: ${product.dimensions || 'To be confirmed'}\nQuantity: ${quantity} ${product.unit}\nRate: ${rate}`;
 		});
 		const text = `Hello Humpton Decor, I would like to enquire about the following products:\n\n${lines.join('\n\n')}\n\nPlease confirm availability and share a quotation.`;
 		return `https://wa.me/919496990900?text=${encodeURIComponent(text)}`;
 	}
 	enquiry(product?: Product) {
-		return `https://wa.me/919496990900?text=${encodeURIComponent(product ? `Hello Humpton Decor, I would like to enquire about ${product.title}${product.code ? ` (Product ID: ${product.code})` : ''}.` : 'Hello Humpton Decor, I would like to discuss my space.')}`;
+		return `https://wa.me/919496990900?text=${encodeURIComponent(product ? `Hello Humpton Decor, I would like to enquire about ${product.title}${product.dimensions ? ` (Dimensions: ${product.dimensions})` : ''}.` : 'Hello Humpton Decor, I would like to discuss my space.')}`;
 	}
 	downloadCatalogue(material?: string) {
 		const products = material ? this.catalogue.products().filter(product => product.material === material) : this.catalogue.products();
-		const rows = [['Product ID', 'Product', 'Category', 'Image ID', 'Price (INR)', 'Unit'], ...products.map(product => [product.code || '', product.title, materialCategories.find(category => category.slug === product.material)?.title || product.category, product.imageId || '', product.price === null ? 'Price on request' : String(product.price), product.unit])];
+		const rows = [['Product', 'Category', 'Dimensions', 'Price (INR)', 'Unit'], ...products.map(product => [product.title, materialCategories.find(category => category.slug === product.material)?.title || product.category, product.dimensions || '', product.price === null ? 'Price on request' : String(product.price), product.unit])];
 		const csv = rows.map(row => row.map(value => `"${(/^[=+\-@\t\r]/.test(value) ? "'" : '') + value.replace(/"/g, '""')}"`).join(',')).join('\r\n');
 		const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
 		const link = document.createElement('a'); link.href = url; link.download = material ? `humpton-decor-${material}.csv` : 'humpton-decor-catalogue.csv'; link.click();

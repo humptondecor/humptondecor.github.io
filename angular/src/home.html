@@ -1,10 +1,10 @@
 @let vm = site;
 <section class="hero" aria-labelledby="hero-title">
 	<app-hero-carousel />
-	<div class="hero-content"><p class="eyebrow">INTERIOR & EXTERIOR / MATERIALS WITH CHARACTER</p><h1 id="hero-title" class="hero-statement">Interior finishes.<br><em>Inspired spaces.</em></h1><p class="hero-description">Extraordinary finishes for the places<br>you call your own.</p><a class="button hero-button" routerLink="/catalogue">Discover the catalogue <span appIcon="ArrowUpRight"></span></a></div>
+	<div class="hero-content"><p class="eyebrow">INTERIOR & EXTERIOR / MATERIALS WITH CHARACTER</p><h1 id="hero-title" class="hero-statement">No more<br><em>boring walls</em></h1><p class="hero-description">Extraordinary finishes for the places<br>you call your own.</p><a class="button hero-button" routerLink="/catalogue">Discover the catalogue <span appIcon="ArrowUpRight"></span></a></div>
 	<a class="hero-scroll" routerLink="/" fragment="collection" aria-label="Explore our materials"><span appIcon="ChevronDown"></span></a>
 </section>
-<section class="intro-band"><p>Great spaces begin<br>with <em>the right details.</em></p><div><span appIcon="Layers"></span><span>Distinctive<br>materials</span></div><div><span appIcon="ShieldCheck"></span><span>Quality without<br>compromise</span></div><div><span appIcon="Leaf"></span><span>Everyday<br>possibilities</span></div></section>
+<section class="intro-band"><p>Great spaces begin<br>with <em>the right details.</em></p><ul class="material-benefits"><li><span appIcon="Wallet"></span><span>Budget friendly</span></li><li><span appIcon="Wrench"></span><span>Easily installable</span></li><li><span appIcon="BugOff"></span><span>Termite proof</span></li><li><span appIcon="Droplets"></span><span>Water proof</span></li><li><span appIcon="Flame"></span><span>Fire retardant</span></li></ul></section>
 <section class="section home-collection" id="collection" aria-labelledby="collection-title">
 	<div class="section-heading"><div><p class="eyebrow">01 / THE COLLECTION</p><h2 id="collection-title">Made to make<br>an impression.</h2></div><div class="heading-aside"><p>Rich textures. Clean lines. A material for every vision, and a detail for every space.</p><a class="text-link" routerLink="/catalogue">All materials <span appIcon="ArrowUpRight"></span></a></div></div>
 	<div class="product-grid home-grid" [attr.aria-busy]="!vm.catalogue.ready()">
@@ -19,6 +19,13 @@
 		} @empty { <p class="empty-state">The next collection is taking shape. Contact us to explore available materials.</p> }
 	</div>
 </section>
-<section class="approach" id="approach"><div class="approach-copy"><p class="eyebrow">02 / OUR POINT OF VIEW</p><h2>Not just a space.<br><em>Your space.</em></h2><p>We bring together distinctive materials and considered finishes to create peaceful, harmonious interiors. From a statement wall to a subtle edge, every detail belongs to the bigger picture.</p><a class="text-link" [href]="vm.enquiry()" target="_blank" rel="noopener">A conversation is a good start <span appIcon="ArrowUpRight"></span></a><div class="approach-signature"><span>HUMPTON DECOR</span><span>DESIGNED AROUND YOU.</span></div></div><div class="approach-photo"><img src="assets/images/wpc-wall-panels.jpg" alt="Interior wall panels with refined natural texture" loading="lazy"><span>TEXTURE / TONE / POSSIBILITY</span></div></section>
-<section class="lookbook-teaser"><div><p class="eyebrow">03 / THE MATERIAL JOURNAL</p><h2>A closer look.<br>A fresh perspective.</h2><p>Discover the textures, finishes and possibilities behind our collection.</p><a class="button light" routerLink="/catalogue" (click)="vm.catalogueView.set('lookbook')">Explore the lookbook <span appIcon="BookOpen"></span></a></div><div class="teaser-pages" aria-hidden="true"><img src="assets/images/catalogue-page-01-bamboo-charcoal.png" alt="" loading="lazy"><img src="assets/images/catalogue-page-04.png" alt="" loading="lazy"><img src="assets/images/catalogue-page-12.png" alt="" loading="lazy"></div></section>
+<section class="client-ticker" id="approach" aria-label="Client logos" [class.paused]="logosPaused()">
+	<div class="client-ticker-viewport" role="button" tabindex="0" aria-label="Pause client logo ticker" [attr.aria-pressed]="logosPaused()" (click)="logosPaused.set(!logosPaused())" (keydown.enter)="logosPaused.set(!logosPaused())" (keydown.space)="$event.preventDefault(); logosPaused.set(!logosPaused())"><div class="client-ticker-track">
+		@for (copy of [0, 1]; track copy) {
+			<ul class="client-logo-group" [attr.aria-hidden]="copy === 1 ? 'true' : null">
+				@for (logo of clientLogos; track logo.file) { <li><img [src]="'assets/images/' + logo.file" [alt]="copy === 0 ? logo.name : ''" width="200" height="88" loading="lazy"></li> }
+			</ul>
+		}
+	</div></div>
+</section>
 <section class="contact" id="contact"><p class="eyebrow">THE NEXT CHAPTER STARTS HERE</p><div class="contact-row"><h2>Let's make<br><em>something yours.</em></h2><div><p>A new space. A small detail. A big idea.<br>We'd love to hear what you have in mind.</p><a class="button primary" [href]="vm.enquiry()" target="_blank" rel="noopener">Start a conversation <span appIcon="ArrowUpRight"></span></a><a class="contact-person" href="tel:+919496990900">Azam Muhammed M S <span appIcon="Phone"></span></a></div></div></section>

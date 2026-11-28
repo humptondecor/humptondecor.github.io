@@ -2,9 +2,9 @@
 
 Angular 22 website for humptondecor.com with home, visual catalogue and individual material-category pages, built for static hosting. The entire Angular project lives in `angular/`. The original root HTML files, CNAME and `assets/` remain untouched.
 
-The redesign retains the exact original Humpton Decor SVG logo in the header and footer, plus the original HD favicon. The hero uses five interior photographs in an Embla carousel with smooth crossfades and two-second autoplay. Previous/next arrows, slide selectors and a pause/play control support manual browsing; reduced-motion preferences disable autoplay and animation. The carousel is destroyed when leaving the home route. The original chalk/green-neutral light palette, burgundy accents and charcoal dark palette are restored. Themes follow the initial system preference and remember manual changes.
+The redesign retains the exact original Humpton Decor SVG logo in the header and footer, plus the original HD favicon. The hero uses five interior photographs in an Embla carousel with smooth crossfades and two-second autoplay. Previous/next arrows, slide selectors and a pause/play control support manual browsing; reduced-motion preferences disable autoplay and animation. The carousel is destroyed when leaving the home route. The chalk/green-neutral light palette uses `#3D2006` accents with white button text. The charcoal dark palette retains warm taupe (`#CCB797`) accents with dark button text. Themes follow the initial system preference and remember manual changes.
 
-The catalogue has a visual material gallery with editable titles, images, prices and units, plus a lookbook reader for the old site's original artwork. The reader supports page selection, previous/next navigation, zoom and page downloads. The original duplicate page is shown once, leaving 26 unique artwork pages. The final catalogue contains 15 product collections in four groups; unset prices display "Price on request" rather than invented values.
+The catalogue has a visual material gallery with editable titles, images, dimensions, prices and units. The final catalogue contains 15 product collections in four groups; unset prices display "Price on request" rather than invented values. The lookbook is no longer part of the site. A back icon in the shared header returns to the previous page, or the parent catalogue/home page for direct links.
 
 ## Run locally
 
@@ -30,9 +30,9 @@ Supabase configuration and the database setup below are required. There is no lo
 
 ## Enquiry cart
 
-Category product cards and the product-detail dialog support **Add to cart** as well as individual WhatsApp enquiry. The cart icon in the header opens selections from every category. Repeated additions increase quantity; quantities can be edited from 1 to 999, and products can be removed individually or the cart cleared.
+Category product cards and the product-detail dialog support **Add for enquiry** as well as individual WhatsApp enquiry. After adding an item, the button reads **Add Another for Enquiry**. The cart icon in the header opens selections from every category. Repeated additions increase quantity; quantities can be edited from 1 to 999, and products can be removed individually or the cart cleared.
 
-**Send enquiry list** opens a WhatsApp draft addressed to the existing business number with every selected product's title, product ID, category, image ID, quantity, unit and listed rate. Unpriced products are marked **Price on request**. The customer reviews and sends the message in WhatsApp; opening the draft does not place an order or automatically send a message. Individual enquiry links still prepare a message for one product only.
+**Send enquiry list** opens a WhatsApp draft addressed to the existing business number with every selected product's title, category, dimensions, quantity, unit and listed rate. Unpriced products are marked **Price on request**. The customer reviews and sends the message in WhatsApp; opening the draft does not place an order or automatically send a message. Individual enquiry links still prepare a message for one product only.
 
 The cart persists in this browser under `humpton-enquiry-cart-v1`, storing only product UUIDs and quantities, not large image data. Details and rates are resolved from the current catalogue, and deleted/unavailable products are omitted. No sign-in is needed and no customer cart is published to Supabase. Rates and availability remain subject to quotation.
 
@@ -47,9 +47,9 @@ The 15 product collections have their own `/#/catalogue/:category` page. Click a
 
 Retained collections keep their existing URLs and IDs: `louvers` now represents PVC Fluted Panels and `wpc-louvers` represents WPC Fluted Panels. The seven new collections use neutral placeholders until real photos are uploaded.
 
-Products display a product ID (for example `BC-001`), image ID (`BC-IMG-001`), title, rate and unit. Search is case-insensitive, matches product IDs or names, and stays within the current category. Switching categories clears the search. Rate sorting places unpriced products last. The category price-list download includes only that category; the main catalogue export includes all records and their IDs.
+Products display dimensions, title, rate and unit. Dimensions are optional text, for example `1220 x 2400 x 5 mm` or `8 x 4 ft`; missing sizes show **To be confirmed**. Search is case-insensitive, matches internal product codes or names, and stays within the current category. Switching categories clears the search. Rate sorting places unpriced products last. Price-list downloads include dimensions instead of product/image IDs.
 
-Prices remain unset until supplied; the product cards show **To be confirmed**, not fabricated sample quotations. Placeholder photographs are supplied by `assets/images/product-placeholder.svg`. After signing in, **Add product** uses the current category, and its product/image IDs are editable. A placeholder can be saved without uploading a photo, then replaced later through the picture field. Product IDs are globally unique, case-insensitive, and normalized to uppercase. Image IDs are reference labels; replacing a photo does not silently change its image ID. IDs support letters, numbers, dots, underscores and dashes.
+Prices and dimensions remain unset until supplied. Placeholder photographs are supplied by `assets/images/product-placeholder.svg`. After signing in, **Add product** uses the current category and generates identifiers internally. The editor replaces the ID fields with Dimensions. Existing identifiers are preserved for database compatibility. A placeholder can be saved without uploading a photo, then replaced later through the picture field.
 
 The admin editor's **Material category** selector can assign a product to another category. **Material overview** retains the overview-editing workflow. Products load exclusively from Supabase, including the initially seeded placeholders; deleted products are not regenerated on reload.
 
@@ -67,13 +67,13 @@ All five original hero photos have been replaced with new 2560px-wide interior p
 | `hero-open-plan-interior-wide.jpg` | https://images.unsplash.com/photo-1600607687920-4e2a09cf159d |
 | `hero-modern-interior-wide.jpg` | https://images.unsplash.com/photo-1600607687939-ce8a6c25118c |
 
-Product-name and price edits update the visual material gallery and downloadable CSV. The original lookbook artwork has embedded text and is intentionally preserved; product edits do not rewrite that text into those images.
+Product-name, dimension and price edits update the visual material gallery and downloadable CSV. Original artwork assets remain preserved even though the lookbook has been removed.
 
 ## Supabase setup
 
 Supabase supplies Auth, PostgreSQL and image storage; the Angular frontend remains static with no application server or checkout. Email/password sign-in and approved admin membership are required to publish shared changes.
 
-1. For a new Supabase project, run `supabase/setup.sql`, then `supabase/category-products.sql`, then `supabase/final-catalogue.sql` in the SQL editor. For the already configured project with category products, run **only `supabase/final-catalogue.sql`** before deploying this frontend. The first two scripts are historical setup migrations and must not be rerun after deleting products.
+1. For a new Supabase project, run `supabase/setup.sql`, then `supabase/category-products.sql`, then `supabase/final-catalogue.sql`, then `supabase/product-dimensions.sql` in the SQL editor. If the final catalogue is already configured, run **only `supabase/product-dimensions.sql`** before deploying this update. It adds an optional dimensions column without changing existing products. The historical setup migrations must not be rerun after deleting products.
 2. In Supabase Authentication, create/invite the administrator with a real email and password. Disable public signups. Set the Site URL to `https://humptondecor.com` and configure redirect URLs for invitation/password recovery as needed.
 3. Copy the user's UUID from Authentication. In the SQL editor run `insert into public.site_admins (user_id) values ('YOUR-ADMIN-USER-UUID');`. Only trusted dashboard access can grant admin membership; website users cannot grant themselves this role.
 4. Edit `public/site-config.json` inside `angular/`: set `supabaseUrl` to the project's HTTPS URL and `supabasePublishableKey` to its public publishable (or legacy anon) key. These are the only configuration fields. Never place a service-role/secret key in this file, repository or browser.
