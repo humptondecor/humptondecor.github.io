@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720">
+  <rect width="960" height="720" fill="#f0ece5"/>
+  <rect x="336" y="206" width="238" height="246" rx="4" fill="#d9d0c2"/>
+  <rect x="386" y="248" width="238" height="246" rx="4" fill="#e7dfd2" stroke="#c1b4a1" stroke-width="2"/>
+  <path d="M414 276h182M414 303h182M414 330h182M414 357h182M414 384h182M414 411h182M414 438h182" stroke="#cbbda8" stroke-width="2"/>
+  <text x="480" y="565" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#756956">PHOTO PENDING</text>
+</svg>
