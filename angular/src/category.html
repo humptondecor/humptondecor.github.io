@@ -1,0 +1,29 @@
+@let vm = site;
+@if (category(); as material) {
+  <section class="section category-heading">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a routerLink="/catalogue">Catalogue</a><span>/</span><span aria-current="page">{{ material.title }}</span></nav>
+    <div class="category-heading-row"><div><p class="eyebrow">{{ material.group }}</p><h1>{{ material.title }}</h1><p class="category-summary">{{ items().length }} products <span>/</span> {{ material.prefix }} collection</p></div><div class="category-heading-actions"><button class="text-link" (click)="vm.downloadCatalogue(material.slug)"><span appIcon="Download"></span>Price list</button>@if (vm.catalogue.admin()) { <button class="button primary" (click)="vm.edit(undefined, material.slug)"><span appIcon="Plus"></span>Add to {{ material.title }}</button> }</div></div>
+  </section>
+  <section class="section category-products" [attr.aria-busy]="!vm.catalogue.ready()">
+    <div class="category-tools">
+      <label class="search category-search"><span appIcon="Search"></span><input type="search" aria-label="Search product ID or name" placeholder="Search product ID or name" [ngModel]="search()" (ngModelChange)="search.set($event)"></label>
+      <label class="category-select"><span>Category</span><select aria-label="Choose material category" [ngModel]="material.slug" (ngModelChange)="changeCategory($event)">@for (item of categories; track item.slug) { <option [value]="item.slug">{{ item.title }}</option> }</select></label>
+      <label class="category-select"><span>Sort</span><select aria-label="Sort products" [ngModel]="sort()" (ngModelChange)="sort.set($event)"><option value="id">Product ID</option><option value="rate">Rate: low to high</option></select></label>
+    </div>
+    <p class="category-result-count" role="status">{{ filtered().length }} of {{ items().length }} products</p>
+    <div class="product-grid category-grid">
+      @for (product of filtered(); track product.id; let index = $index) {
+        <article class="product category-product">
+          <button class="product-photo" (click)="vm.viewProduct(product)" [attr.aria-label]="'View product ' + product.code"><img [src]="product.image" [alt]="product.image === placeholder ? product.title + ' photo pending' : product.title" [attr.loading]="index < 4 ? 'eager' : 'lazy'"><span class="photo-arrow" appIcon="ArrowUpRight"></span></button>
+          <div class="product-info"><div><p class="product-category">{{ product.code }}</p><h2 class="product-title"><button (click)="vm.viewProduct(product)">{{ product.title }}</button></h2></div>@if (vm.catalogue.admin()) { <div class="product-actions"><button class="icon-button" (click)="vm.edit(product)" [attr.aria-label]="'Edit product ' + product.code" title="Edit product"><span appIcon="Pencil"></span></button><button class="icon-button" (click)="vm.confirmDelete(product)" [attr.aria-label]="'Delete product ' + product.code" title="Delete product"><span appIcon="Trash2"></span></button></div> }</div>
+          <dl class="product-specs"><div><dt>Image ID</dt><dd>{{ product.imageId }}</dd></div><div><dt>Rate</dt><dd>@if (product.price !== null) { {{ product.price | currency:'INR':'symbol':'1.0-2' }} <span>/ {{ product.unit }}</span> } @else { To be confirmed }</dd></div></dl>
+          <div class="category-cart-actions"><button class="button small cart-add" [class.primary]="!vm.cartQuantity(product.id)" [class.outline]="vm.cartQuantity(product.id) > 0" [disabled]="!vm.catalogue.ready()" (click)="vm.addToCart(product)" [attr.aria-label]="'Add ' + product.code + ' to enquiry cart'"><span appIcon="ShoppingCart"></span><span>{{ vm.cartQuantity(product.id) ? 'Add another' : 'Add to cart' }}</span></button><a class="icon-button" [href]="vm.enquiry(product)" target="_blank" rel="noopener" [attr.aria-label]="'Enquire about ' + product.code" title="Enquire about this product on WhatsApp"><span appIcon="MessageCircle"></span></a></div>
+        </article>
+      } @empty { <div class="empty-state"><h2>No matching products.</h2><p>{{ search() ? 'No products match this ID or name.' : 'No products in this category yet.' }}</p>@if (search()) { <button class="button outline" (click)="search.set('')">Clear search</button> }</div> }
+    </div>
+    <p class="catalogue-note">Rates are in INR per stated unit. Confirm availability and final pricing before ordering.</p>
+    <a class="text-link category-back" routerLink="/catalogue"><span appIcon="ArrowLeft"></span>All material categories</a>
+  </section>
+} @else {
+  <section class="section empty-state"><h1>Category not found.</h1><a class="button outline" routerLink="/catalogue">Back to catalogue <span appIcon="ArrowRight"></span></a></section>
+}
