@@ -1,7 +1,8 @@
 import { Directive, ElementRef, Input, OnChanges, inject } from '@angular/core';
 import { createElement, ArrowUpRight, ArrowRight, ArrowLeft, Plus, Pencil, Trash2, X, Menu, Search, Download, Phone, ShieldCheck, LogOut, Upload, Check, Leaf, Layers, Instagram, ChevronDown, Sun, Moon, BookOpen, ZoomIn, ZoomOut, Play, Pause, ShoppingCart, Minus, MessageCircle } from 'lucide';
+import { Wallet, Wrench, BugOff, Droplets, Flame } from 'lucide';
 
-const icons = { ArrowUpRight, ArrowRight, ArrowLeft, Plus, Pencil, Trash2, X, Menu, Search, Download, Phone, ShieldCheck, LogOut, Upload, Check, Leaf, Layers, Instagram, ChevronDown, Sun, Moon, BookOpen, ZoomIn, ZoomOut, Play, Pause, ShoppingCart, Minus, MessageCircle };
+const icons = { ArrowUpRight, ArrowRight, ArrowLeft, Plus, Pencil, Trash2, X, Menu, Search, Download, Phone, ShieldCheck, LogOut, Upload, Check, Leaf, Layers, Instagram, ChevronDown, Sun, Moon, BookOpen, ZoomIn, ZoomOut, Play, Pause, ShoppingCart, Minus, MessageCircle, Wallet, Wrench, BugOff, Droplets, Flame };
 export type IconName = keyof typeof icons;
 
 @Directive({ selector: '[appIcon]' })

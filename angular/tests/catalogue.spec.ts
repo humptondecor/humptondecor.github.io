@@ -9,7 +9,7 @@ interface SharedCatalogue { products: Product[]; }
 
 async function mockSupabase(context: BrowserContext, shared: SharedCatalogue = { products: [
   ...materialCategories.map(category => ({ id: category.coverId, title: category.title, category: category.group, image: category.image, price: null, unit: 'piece' })),
-  ...createCategoryProducts()
+  ...createCategoryProducts().map(product => ({ ...product, dimensions: product.code?.endsWith('001') ? '1220 x 2400 x 5 mm' : product.code?.endsWith('002') ? '8 x 4 ft' : undefined }))
 ] }) {
   const user = { id: '20000000-0000-4000-8000-000000000001', email: 'admin@example.test', aud: 'authenticated', role: 'authenticated' };
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -95,12 +95,12 @@ async function loginSupabase(page: Page) {
 
 test('enquiry cart combines products across categories with quantities and keeps individual enquiry', async ({ page }) => {
   await page.goto('/#/catalogue/bamboo-charcoal');
-  await page.getByRole('button', { name: 'Add BC-001 to enquiry cart', exact: true }).click();
-  await page.getByRole('button', { name: 'Add BC-001 to enquiry cart', exact: true }).click();
+  await page.getByRole('button', { name: 'Add BC-001 for enquiry', exact: true }).click();
+  await page.getByRole('button', { name: 'Add BC-001 for enquiry', exact: true }).click();
   await page.getByLabel('Choose material category').selectOption('louvers');
-  await page.getByRole('button', { name: 'Add LV-002 to enquiry cart', exact: true }).click();
+  await page.getByRole('button', { name: 'Add LV-002 for enquiry', exact: true }).click();
   const individual = new URL((await page.getByRole('link', { name: 'Enquire about LV-002', exact: true }).getAttribute('href'))!);
-  expect(individual.searchParams.get('text')).toContain('LV-002');
+  expect(individual.searchParams.get('text')).toContain('Dimensions: 8 x 4 ft');
   expect(individual.searchParams.get('text')).not.toContain('BC-001');
   await page.getByRole('button', { name: /Open enquiry cart/ }).click();
   await expect(page.locator('.cart-item')).toHaveCount(2);
@@ -111,10 +111,12 @@ test('enquiry cart combines products across categories with quantities and keeps
   const link = new URL((await page.getByRole('link', { name: 'Send enquiry list', exact: true }).getAttribute('href'))!);
   expect(link.origin + link.pathname).toBe('https://wa.me/919496990900');
   const text = link.searchParams.get('text')!;
-  expect(text).toContain('Product ID: BC-001');
+  expect(text).toContain('Bamboo Charcoal Panels 001');
   expect(text).toContain('Quantity: 3 piece');
-  expect(text).toContain('Image ID: BC-IMG-001');
-  expect(text).toContain('Product ID: LV-002');
+  expect(text).toContain('Dimensions: 1220 x 2400 x 5 mm');
+  expect(text).toContain('PVC Fluted Panels 002');
+  expect(text).not.toContain('Product ID');
+  expect(text).not.toContain('Image ID');
   expect(text).toContain('Rate: Price on request');
   expect(text).not.toContain('Product ID: BC-002');
   await page.keyboard.press('Escape');
@@ -132,29 +134,29 @@ test('enquiry cart combines products across categories with quantities and keeps
 test('enquiry cart uses updated product details, bounds quantities and excludes deleted products', async ({ page }) => {
   await page.goto('/#/catalogue/bamboo-charcoal');
   await page.getByRole('button', { name: 'View product BC-002', exact: true }).click();
-  await page.getByRole('button', { name: 'Add to enquiry cart', exact: true }).click();
+  await page.getByRole('button', { name: 'Add for enquiry', exact: true }).click();
   await page.keyboard.press('Escape');
   await loginSupabase(page);
   await page.getByRole('button', { name: 'Edit product BC-002', exact: true }).click();
-  await page.getByLabel('Product ID', { exact: true }).fill('BC-OAK');
+  await page.getByLabel('Dimensions', { exact: true }).fill('1220 x 2400 x 5 mm');
   await page.getByRole('spinbutton', { name: 'Price (INR)' }).fill('1499.5');
   await page.getByRole('button', { name: 'Save product', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /Open enquiry cart/ }).click();
-  const quantity = page.getByLabel('Quantity BC-OAK', { exact: true });
+  const quantity = page.getByLabel('Quantity BC-002', { exact: true });
   await quantity.fill('1000');
   await quantity.press('Tab');
   await expect(quantity).toHaveValue('999');
   await quantity.fill('-5');
   await quantity.press('Tab');
   await expect(quantity).toHaveValue('1');
-  await expect(page.getByRole('button', { name: 'Decrease quantity BC-OAK', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Decrease quantity BC-002', exact: true })).toBeDisabled();
   const text = new URL((await page.getByRole('link', { name: 'Send enquiry list' }).getAttribute('href'))!).searchParams.get('text')!;
-  expect(text).toContain('Product ID: BC-OAK');
+  expect(text).toContain('Dimensions: 1220 x 2400 x 5 mm');
   expect(text).toContain('Rate: INR 1,499.5 / piece');
   expect(text).not.toContain('Product ID: BC-002');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Delete product BC-OAK', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete product BC-002', exact: true }).click();
   await page.getByRole('button', { name: 'Remove product', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /Open enquiry cart/ }).click();
@@ -164,10 +166,10 @@ test('enquiry cart uses updated product details, bounds quantities and excludes 
 test('enquiry cart renders within desktop and mobile viewports in the restored themes', async ({ page }, testInfo) => {
   test.setTimeout(90000);
   await page.goto('/#/catalogue/bamboo-charcoal');
-  await page.getByRole('button', { name: 'Add BC-001 to enquiry cart', exact: true }).click();
-  await page.getByRole('button', { name: 'Add BC-020 to enquiry cart', exact: true }).click();
+  await page.getByRole('button', { name: 'Add BC-001 for enquiry', exact: true }).click();
+  await page.getByRole('button', { name: 'Add BC-020 for enquiry', exact: true }).click();
   await page.getByLabel('Choose material category').selectOption('louvers');
-  await page.getByRole('button', { name: 'Add LV-010 to enquiry cart', exact: true }).click();
+  await page.getByRole('button', { name: 'Add LV-010 for enquiry', exact: true }).click();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
     for (const theme of ['light', 'dark']) {
@@ -198,9 +200,10 @@ test('category pages scope twenty placeholders and product ID searches to each m
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bamboo Charcoal Panels');
   await expect(page.locator('.category-product')).toHaveCount(20);
   await expect(page.locator('.category-product img[src$="product-placeholder.svg"]')).toHaveCount(20);
-  await page.getByRole('searchbox', { name: 'Search product ID or name' }).fill('bc-007');
+  await page.getByRole('searchbox', { name: 'Search products' }).fill('bc-007');
   await expect(page.locator('.category-product')).toHaveCount(1);
-  await expect(page.locator('.category-product')).toContainText('BC-IMG-007');
+  await expect(page.locator('.category-product')).toContainText('Dimensions');
+  await expect(page.locator('.category-product')).not.toContainText('BC-IMG-007');
   await page.getByLabel('Choose material category').selectOption('louvers');
   await expect(page.getByRole('searchbox')).toHaveValue('');
   await expect(page.locator('.category-product')).toHaveCount(20);
@@ -212,36 +215,36 @@ test('category pages scope twenty placeholders and product ID searches to each m
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('PVC Fluted Panels');
 });
 
-test('category admin adds, edits, uploads and persists product IDs and rates', async ({ page }) => {
+test('category admin adds, edits, uploads and persists dimensions and rates', async ({ page }) => {
   await page.goto('/#/catalogue/bamboo-charcoal');
   await loginSupabase(page);
   await page.getByRole('button', { name: 'Add product', exact: true }).click();
-  await expect(page.getByLabel('Product ID', { exact: true })).toHaveValue('BC-021');
+  await expect(page.getByLabel('Product ID', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Image ID', { exact: true })).toHaveCount(0);
   await page.getByLabel('Product title', { exact: true }).fill('Bamboo pearl panel');
-  await page.getByLabel('Product ID', { exact: true }).fill('BC-PEARL');
-  await page.getByLabel('Image ID', { exact: true }).fill('IMG-PEARL');
+  await page.getByLabel('Dimensions', { exact: true }).fill('1220 x 2400 x 5 mm');
   await page.getByRole('spinbutton', { name: 'Price (INR)' }).fill('850');
   await page.getByRole('button', { name: 'Save product' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('Sort products').selectOption('rate');
-  await expect(page.locator('.category-product').first()).toContainText('BC-PEARL');
-  await page.getByRole('searchbox').fill('bc-pearl');
+  await expect(page.locator('.category-product').first()).toContainText('Bamboo pearl panel');
+  await page.getByRole('searchbox').fill('Bamboo pearl');
   await expect(page.locator('.category-product')).toHaveCount(1);
   await expect(page.locator('.product-specs')).toContainText('850');
-  await page.getByRole('button', { name: 'Edit product BC-PEARL' }).click();
-  await page.getByLabel('Product ID', { exact: true }).fill('BC-PEARL02');
-  await page.getByLabel('Image ID', { exact: true }).fill('IMG-PEARL02');
+  await page.getByRole('button', { name: 'Edit product BC-021' }).click();
+  await expect(page.getByLabel('Dimensions', { exact: true })).toHaveValue('1220 x 2400 x 5 mm');
+  await page.getByLabel('Dimensions', { exact: true }).fill('8 x 4 ft');
   await page.getByRole('spinbutton', { name: 'Price (INR)' }).fill('925');
   await page.getByLabel('Product picture', { exact: true }).setInputFiles(path.resolve('assets/images/bamboo-charcoal-panels.jpg'));
   await page.getByRole('button', { name: 'Save product' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
-  await page.getByRole('searchbox').fill('BC-PEARL02');
+  await page.getByRole('searchbox').fill('Bamboo pearl');
   await expect(page.locator('.product-specs')).toContainText('925');
-  await expect(page.locator('.product-specs')).toContainText('IMG-PEARL02');
+  await expect(page.locator('.product-specs')).toContainText('8 x 4 ft');
   await expect(page.locator('.category-product img')).toHaveAttribute('src', /^https:\/\/catalogue-test\.supabase\.co\/storage\/v1\/object\/public\/product-images\//);
   await loginSupabase(page);
-  await page.getByRole('button', { name: 'Delete product BC-PEARL02' }).click();
+  await page.getByRole('button', { name: 'Delete product BC-021' }).click();
   await page.getByRole('button', { name: 'Remove product' }).click();
   await expect(page.locator('.category-product')).toHaveCount(0);
 });
@@ -254,8 +257,8 @@ test('all category pages load twenty products and render in both themes without 
     await page.goto(`/#/catalogue/${category.slug}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(category.title);
     await expect(page.locator('.category-product')).toHaveCount(20);
-    await expect(page.locator('.category-product').first()).toContainText(`${category.prefix}-001`);
-    await expect(page.locator('.category-product').last()).toContainText(`${category.prefix}-020`);
+    await expect(page.locator('.category-product').first()).toContainText(`${category.title} 001`);
+    await expect(page.locator('.category-product').last()).toContainText(`${category.title} 020`);
   }
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
@@ -275,26 +278,27 @@ test('all category pages load twenty products and render in both themes without 
   expect(errors).toEqual([]);
 });
 
-test('category IDs reject duplicates and deleted placeholders stay deleted after reload', async ({ page }) => {
+test('category IDs are assigned internally and deleted placeholders stay deleted after reload', async ({ page }) => {
+  const shared = await mockSupabase(page.context());
   await page.goto('/#/catalogue/louvers');
   await loginSupabase(page);
   await page.getByRole('button', { name: 'Add product', exact: true }).click();
   await page.getByLabel('Product title', { exact: true }).fill('Duplicate test');
-  await page.getByLabel('Product ID', { exact: true }).fill('lv-001');
+  await page.getByLabel('Dimensions', { exact: true }).fill('8 x 4 ft');
   await page.getByRole('button', { name: 'Save product' }).click();
-  await expect(page.getByRole('alert')).toContainText('product ID already exists');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(shared.products.find(product => product.title === 'Duplicate test')?.code).toBe('LV-021');
   await page.getByRole('button', { name: 'Delete product LV-001', exact: true }).click();
   await page.getByRole('button', { name: 'Remove product', exact: true }).click();
-  await expect(page.locator('.category-product')).toHaveCount(19);
+  await expect(page.locator('.category-product')).toHaveCount(20);
   await page.reload();
   await expect(page.locator('.category-products')).toHaveAttribute('aria-busy', 'false');
-  await expect(page.locator('.category-product')).toHaveCount(19);
+  await expect(page.locator('.category-product')).toHaveCount(20);
   await page.getByRole('searchbox').fill('LV-001');
   await expect(page.locator('.category-product')).toHaveCount(0);
 });
 
-test('shared catalogue ignores browser catalogue data and exports scoped IDs and rates', async ({ page }) => {
+test('shared catalogue ignores browser catalogue data and exports scoped dimensions and rates', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('humpton-catalogue-preview-v1', JSON.stringify([
     { id: '00000000-0000-4000-8000-000000000001', title: 'Saved bamboo collection', category: 'Wall finishes', image: 'assets/images/bamboo-charcoal-panels.jpg', price: 345, unit: 'sheet' }
   ])));
@@ -309,9 +313,12 @@ test('shared catalogue ignores browser catalogue data and exports scoped IDs and
   const download = await downloaded;
   expect(download.suggestedFilename()).toBe('humpton-decor-bamboo-charcoal.csv');
   const csv = readFileSync((await download.path())!, 'utf8');
-  expect(csv).toContain('BC-001');
-  expect(csv).toContain('BC-IMG-020');
-  expect(csv).not.toContain('LV-001');
+  expect(csv).toContain('Bamboo Charcoal Panels 001');
+  expect(csv).toContain('1220 x 2400 x 5 mm');
+  expect(csv).toContain('8 x 4 ft');
+  expect(csv).not.toContain('Product ID');
+  expect(csv).not.toContain('Image ID');
+  expect(csv).not.toContain('PVC Fluted Panels 001');
 });
 
 test('shared catalogue requires configuration and never falls back to browser editing', async ({ page }) => {
@@ -554,29 +561,151 @@ test('dark mode persists across navigation and reload', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
-test('visual lookbook reader navigates, zooms and downloads original artwork', async ({ page }, testInfo) => {
-  await page.goto('/#/catalogue');
-  await page.getByRole('tab', { name: /Materials/ }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: /Lookbook/ })).toBeFocused();
-  await expect(page.locator('.lookbook-page')).toHaveCount(26);
-  await page.getByRole('button', { name: 'Read Material study 01', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveAccessibleName('Material study 01');
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: testInfo.outputPath('reader-desktop.png'), animations: 'disabled' });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: testInfo.outputPath('reader-mobile.png'), animations: 'disabled' });
-  await expect(page.getByRole('button', { name: 'Previous catalogue page' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Next catalogue page' }).click();
-  await expect(page.getByRole('dialog')).toHaveAccessibleName('Material study 02');
-  await page.getByRole('button', { name: 'Zoom catalogue page' }).click();
-  await expect(page.locator('.reader-canvas')).toHaveClass(/zoomed/);
-  await page.getByRole('button', { name: 'Fit catalogue page' }).click();
-  const downloaded = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Download catalogue page' }).click();
-  expect((await downloaded).suggestedFilename()).toBe('catalogue-page-02.png');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+test('back navigation is available on every page and lookbook is removed', async ({ page, context }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Go back', exact: true })).toBeVisible();
+  await expect(page.getByText(/lookbook/i)).toHaveCount(0);
+  await page.getByRole('link', { name: 'All materials', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Go back', exact: true })).toBeVisible();
+  await expect(page.getByText(/lookbook/i)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Browse Bamboo Charcoal Panels', exact: true }).click();
+  await page.getByRole('button', { name: 'Go back', exact: true }).click();
+  await expect(page).toHaveURL(/#\/catalogue$/);
+  await page.getByRole('button', { name: 'Go back', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'No more boring walls', exact: true })).toBeVisible();
+  const direct = await context.newPage();
+  await direct.goto('/#/catalogue/bamboo-charcoal');
+  await expect(direct.getByRole('heading', { level: 1 })).toHaveText('Bamboo Charcoal Panels');
+  await direct.getByRole('button', { name: 'Go back', exact: true }).click();
+  await expect(direct).toHaveURL(/#\/catalogue$/);
+  await direct.close();
+});
+
+test('home benefits and faded monochrome logo ticker render without pause buttons', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No moreboring walls');
+  await expect(page.locator('.material-benefits li')).toHaveText(['Budget friendly', 'Easily installable', 'Termite proof', 'Water proof', 'Fire retardant']);
+  const ticker = page.locator('.client-ticker');
+  await expect(ticker.locator('button')).toHaveCount(0);
+  const logos = ticker.locator('.client-logo-group').first().locator('img');
+  expect(await logos.evaluateAll(images => images.map(image => image.getAttribute('alt')))).toEqual(['Lulu', 'Samsonite', 'Baby Memorial Hospital', 'Pushpagiri Hospital', 'Sunrise Hospital', 'Lourdes Hospital', 'KMRL', 'Siemens']);
+  await ticker.locator('img').evaluateAll(images => images.forEach(image => (image as HTMLImageElement).loading = 'eager'));
+  await expect.poll(() => logos.evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  const track = ticker.locator('.client-ticker-track');
+  await page.mouse.move(0, 0);
+  const initial = await track.evaluate(element => getComputedStyle(element).transform);
+  await expect.poll(() => track.evaluate(element => getComputedStyle(element).transform)).not.toBe(initial);
+  const viewport = ticker.locator('.client-ticker-viewport');
+  await viewport.hover();
+  await viewport.focus();
+  await expect(track).toHaveCSS('animation-play-state', 'running');
+  await viewport.click();
+  await expect(track).toHaveCSS('animation-play-state', 'paused');
+  await expect(viewport).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(0, 0);
+  await expect(track).toHaveCSS('animation-play-state', 'paused');
+  await viewport.click();
+  await expect(track).toHaveCSS('animation-play-state', 'running');
+  await viewport.press('Enter');
+  await expect(track).toHaveCSS('animation-play-state', 'paused');
+  await viewport.press('Space');
+  await expect(track).toHaveCSS('animation-play-state', 'running');
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(ticker.locator('.client-ticker-viewport')).toHaveCSS('mask-image', /linear-gradient/);
+    const padding = await ticker.evaluate(element => {
+      const styles = getComputedStyle(element);
+      return { left: parseFloat(styles.paddingLeft), right: parseFloat(styles.paddingRight), top: styles.paddingTop, bottom: styles.paddingBottom };
+    });
+    expect(Math.abs(padding.left - width * 0.06)).toBeLessThan(1);
+    expect(padding.left).toBe(padding.right);
+    expect(padding.top).toBe(padding.bottom);
+    await expect(viewport).toHaveCSS('mask-image', new RegExp(width > 760 ? '160px' : '64px'));
+    for (const theme of ['light', 'dark']) {
+      const toggle = page.getByRole('button', { name: theme === 'dark' ? 'Switch to dark mode' : 'Switch to light mode' });
+      if (await toggle.count()) await toggle.click();
+      await expect(logos.first()).toHaveCSS('filter', theme === 'light' ? 'brightness(0)' : 'brightness(0) invert(1)');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await ticker.screenshot({ path: testInfo.outputPath(`faded-logos-${width}-${theme}.png`) });
+      await page.locator('.intro-band').screenshot({ path: testInfo.outputPath(`benefits-${width}-${theme}.png`) });
+    }
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(track).toHaveCSS('animation-name', 'none');
+  await expect(ticker.locator('.client-ticker-viewport')).toHaveCSS('mask-image', 'none');
+  await expect(ticker.locator('.client-logo-group[aria-hidden=true]')).toBeHidden();
+});
+
+test('theme accents keep readable text in both themes', async ({ page }) => {
+  await page.goto('/');
+  for (const theme of ['light', 'dark']) {
+    const toggle = page.getByRole('button', { name: theme === 'dark' ? 'Switch to dark mode' : 'Switch to light mode' });
+    if (await toggle.count()) await toggle.click();
+    const primary = page.locator('.contact .primary');
+    await expect(primary).toHaveCSS('background-color', theme === 'light' ? 'rgb(61, 32, 6)' : 'rgb(204, 183, 151)');
+    await expect(primary).toHaveCSS('color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(36, 42, 39)');
+    const contrast = await primary.evaluate(element => {
+      const styles = getComputedStyle(element);
+      const luminance = (color: string) => {
+        const channels = color.match(/\d+/g)!.slice(0, 3).map(value => {
+          const channel = Number(value) / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      };
+      const background = luminance(styles.backgroundColor);
+      const foreground = luminance(styles.color);
+      return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    await expect(page.locator('.contact h2 em')).toHaveCSS('color', theme === 'light' ? 'rgb(61, 32, 6)' : 'rgb(204, 183, 151)');
+  }
+});
+
+test('header back and action icons share a centerline in both themes', async ({ page }, testInfo) => {
+  await page.goto('/');
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ['light', 'dark']) {
+      const toggle = page.getByRole('button', { name: theme === 'dark' ? 'Switch to dark mode' : 'Switch to light mode' });
+      if (await toggle.count()) await toggle.click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const centers = await page.locator('.header-actions svg:visible').evaluateAll(elements => elements.map(element => {
+        const box = element.getBoundingClientRect();
+        return box.y + box.height / 2;
+      }));
+      expect(centers.length).toBeGreaterThanOrEqual(3);
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.locator('.site-header').screenshot({ path: testInfo.outputPath(`header-${width}-${theme}.png`) });
+    }
+  }
+});
+
+test('product dimensions and enquiry actions align on desktop and mobile', async ({ page }, testInfo) => {
+  await page.goto('/#/catalogue/bamboo-charcoal');
+  await loginSupabase(page);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.getByRole('button', { name: 'View product BC-001', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('.detail-specs')).toHaveText('Dimensions1220 x 2400 x 5 mm');
+    await expect(dialog).not.toContainText('Product ID');
+    await expect(dialog).not.toContainText('Image ID');
+    const add = dialog.getByRole('button', { name: /Add (Another for Enquiry|for enquiry)/ });
+    await add.click();
+    await expect(add).toHaveText('Add Another for Enquiry');
+    const actions = dialog.locator('.detail-actions .button');
+    await expect(actions).toHaveCount(3);
+    const boxes = await actions.evaluateAll(elements => elements.map(element => {
+      const box = element.getBoundingClientRect();
+      return { x: box.x, width: box.width, fits: element.scrollWidth <= element.clientWidth };
+    }));
+    expect(boxes.every(box => box.x === boxes[0].x && box.width === boxes[0].width && box.fits)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await dialog.screenshot({ path: testInfo.outputPath(`product-details-${width}.png`) });
+    await page.keyboard.press('Escape');
+  }
 });
 
 test('all renamed asset copies preserve original bytes', async () => {

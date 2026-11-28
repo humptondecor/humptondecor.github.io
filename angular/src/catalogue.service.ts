@@ -13,6 +13,7 @@ export interface Product {
   material?: string;
   code?: string;
   imageId?: string;
+  dimensions?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -58,7 +59,7 @@ export class CatalogueService {
   }
 
   private async loadShared() {
-    const { data, error } = await this.client!.from('products').select('id,title,category,image,price,unit,material,code,imageId').order('created_at');
+    const { data, error } = await this.client!.from('products').select('*').order('created_at');
     if (error) throw error;
     this.products.set(this.validateProducts(data));
     this.notice.set('');
@@ -106,6 +107,10 @@ export class CatalogueService {
       const material = product.material == null ? undefined : product.material;
       const code = product.code == null ? undefined : typeof product.code === 'string' ? product.code.trim().toUpperCase() : '';
       const imageId = product.imageId == null ? undefined : typeof product.imageId === 'string' ? product.imageId.trim() : '';
+      const dimensions = product.dimensions == null ? undefined : typeof product.dimensions === 'string' ? product.dimensions.trim() : '';
+      if ((product.dimensions != null && typeof product.dimensions !== 'string') || (dimensions && dimensions.length > 100)) {
+        throw new Error('Dimensions must be text of at most 100 characters, such as 1220 x 2400 x 5 mm or 8 x 4 ft.');
+      }
       if ((material !== undefined && !materialCategories.some(category => category.slug === material)) ||
           (code !== undefined && !/^[A-Z0-9][A-Z0-9._-]{0,39}$/.test(code)) ||
           (imageId !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/.test(imageId)) ||
@@ -119,7 +124,7 @@ export class CatalogueService {
       const renamed = (imageMap as Record<string, string>)[oldName];
       const image = renamed ? `assets/images/${renamed}` : product.image;
       return { id: product.id, title: product.title.trim(), category: product.category.trim(), image, price: product.price, unit: product.unit.trim(),
-        ...(material ? { material } : {}), ...(code ? { code } : {}), ...(imageId ? { imageId } : {}) };
+        ...(material ? { material } : {}), ...(code ? { code } : {}), ...(imageId ? { imageId } : {}), ...(dimensions ? { dimensions } : {}) };
     });
   }
 
@@ -141,13 +146,13 @@ export class CatalogueService {
       const { error } = await client.storage.from('product-images').upload(path, file, { contentType: file.type, upsert: false });
       if (error) throw new Error('Image upload failed. Check storage permissions.');
       next = { ...next, image: client.storage.from('product-images').getPublicUrl(path).data.publicUrl };
-      const { error: saveError } = await client.from('products').upsert({ ...next, material: next.material ?? null, code: next.code ?? null, imageId: next.imageId ?? null });
+      const { error: saveError } = await client.from('products').upsert({ ...next, material: next.material ?? null, code: next.code ?? null, imageId: next.imageId ?? null, dimensions: next.dimensions ?? null });
       if (saveError) {
         await client.storage.from('product-images').remove([path]);
         throw new Error('Product could not be saved. Please try again.');
       }
     } else {
-      const { error } = await client.from('products').upsert({ ...next, material: next.material ?? null, code: next.code ?? null, imageId: next.imageId ?? null });
+      const { error } = await client.from('products').upsert({ ...next, material: next.material ?? null, code: next.code ?? null, imageId: next.imageId ?? null, dimensions: next.dimensions ?? null });
       if (error) throw new Error('Product could not be saved. Please try again.');
     }
     const list = this.products().some(item => item.id === next.id)
